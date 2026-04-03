@@ -1,0 +1,48 @@
+identity:
+  name: insert_images_to_docx_generic
+  author: newwordimage
+  label:
+    en_US: DOCX Auto Insert (General)
+    zh_Hans: DOCX 自动插图（通用）
+description:
+  human:
+    en_US: Match placeholders across the whole DOCX and replace them with image plus exact caption text.
+    zh_Hans: 在整个 DOCX 中按占位符精确匹配 image_name，并将占位符替换为图片加同名标题。
+  llm: Match exact placeholders across the whole DOCX and replace them with image plus the exact image_name caption.
+parameters:
+  - name: word_source
+    type: string
+    required: true
+    label:
+      en_US: DOCX source
+      zh_Hans: DOCX 来源
+    human_description:
+      en_US: URL or local path of the DOCX file to process.
+      zh_Hans: 待处理 DOCX 的 URL 或本地路径。
+    llm_description: URL or local path of the DOCX file that should receive images.
+    form: llm
+  - name: images_json
+    type: string
+    required: true
+    label:
+      en_US: Images JSON
+      zh_Hans: 图片 JSON
+    human_description:
+      en_US: JSON array string. Each item should contain image_name and url or file.
+      zh_Hans: JSON 数组字符串。每项必须包含 image_name，以及 url 或 file。
+    llm_description: JSON array string describing images to insert. Each item must include image_name and url or file.
+    form: llm
+  - name: output_filename
+    type: string
+    required: false
+    label:
+      en_US: Output filename
+      zh_Hans: 输出文件名
+    human_description:
+      en_US: Optional output DOCX filename. The tool appends .docx automatically when missing.
+      zh_Hans: 可选输出 DOCX 文件名，缺少 .docx 时会自动补齐。
+    llm_description: Optional output DOCX filename. Use a short readable file name.
+    form: llm
+extra:
+  python:
+    source: tools/insert_images_to_docx_generic.py

@@ -1,0 +1,19 @@
+identity:
+  author: newwordimage
+  name: docx_insert_tool
+  label:
+    en_US: DOCX Insert Tool
+    zh_Hans: DOCX 自动插图工具集
+  description:
+    en_US: Provide patent and general DOCX image insertion tools.
+    zh_Hans: 提供专利用与通用型两种 DOCX 自动插图工具。
+  icon: icon.svg
+  tags:
+    - productivity
+    - utilities
+tools:
+  - tools/insert_images_to_docx.yaml
+  - tools/insert_images_to_docx_generic.yaml
+extra:
+  python:
+    source: provider/docx_insert_tool.py

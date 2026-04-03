@@ -1,0 +1,36 @@
+# Virtual environments
+.venv*/
+venv*/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Environment secrets
+.env
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Build / packaging intermediates
+_package_staging/
+dist/
+build/
+*.egg-info/
+
+# Dify plugin packages (build artifacts)
+*.difypkg
+
+# Local test data
+files/
+images.json

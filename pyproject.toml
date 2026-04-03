@@ -1,0 +1,17 @@
+[project]
+name = "docx-insert-tool"
+version = "0.1.1"
+description = "Dify workflow plugin for inserting images into DOCX files."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "dify-plugin==0.7.4",
+    "python-docx",
+    "requests",
+]
+
+[dependency-groups]
+dev = [
+    "black",
+    "ruff",
+]
