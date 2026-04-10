@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- 插件图标：左侧文档示意，右下为插入的图片 -->
   <rect width="128" height="128" rx="24" fill="#2563eb"/>
   <rect x="28" y="18" width="54" height="92" rx="8" fill="#ffffff"/>
   <rect x="42" y="36" width="26" height="4" rx="2" fill="#2563eb"/>

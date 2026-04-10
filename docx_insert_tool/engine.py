@@ -1,3 +1,9 @@
+"""
+DOCX 插图引擎：专利文档区段匹配与通用占位符两种模式。
+
+负责：文本规范化、区段划分（摘要/权利要求/说明书/附图）、锚点查找、
+远程或本地文件拉取、python-docx 段落与图片插入、生成字节或落盘。
+"""
 import os
 import re
 import shutil
@@ -14,6 +20,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm
 from docx.text.paragraph import Paragraph
 
+# ---------- MIME 与 Dify 文件基地址环境变量候选 ----------
 DOCX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 FILES_BASE_URL_ENV_KEYS = (
     "FILES_BASE_URL",
@@ -24,6 +31,7 @@ FILES_BASE_URL_ENV_KEYS = (
     "PLUGIN_DIFY_INNER_API_URL",
 )
 
+# ---------- 内部区段标识与摘要图标题别名 ----------
 SECTION_ABSTRACT = "abstract"
 SECTION_CLAIMS = "claims"
 SECTION_SPEC = "spec"
@@ -37,6 +45,7 @@ ABSTRACT_FIGURE_LABEL_ALIASES = (
 
 
 def normalize_text(text: str) -> str:
+    """全角空格等归一化后去掉空白，用于段落文本比较。"""
     if text is None:
         return ""
     text = text.replace("\u3000", " ").replace("\xa0", " ")
@@ -45,17 +54,20 @@ def normalize_text(text: str) -> str:
 
 
 def is_abstract_figure_label(label: Optional[str]) -> bool:
+    """判断图号是否为「摘要图」类别名（与 ABSTRACT_FIGURE_LABEL_ALIASES 一致）。"""
     return normalize_text(label or "") in {
         normalize_text(alias) for alias in ABSTRACT_FIGURE_LABEL_ALIASES
     }
 
 
 def contains_abstract_figure_marker(text: str) -> bool:
+    """段落是否包含摘要附图相关字样（用于兜底匹配）。"""
     text_norm = normalize_text(text or "")
     return any(normalize_text(alias) in text_norm for alias in ABSTRACT_FIGURE_LABEL_ALIASES)
 
 
 def parse_image_name(image_name: str) -> Tuple[Optional[str], Optional[str]]:
+    """从 image_name 解析 (图号/标签, 标题)；支持「摘要图-」「图N-」等格式。"""
     if not image_name:
         return None, None
 
@@ -76,6 +88,7 @@ def parse_image_name(image_name: str) -> Tuple[Optional[str], Optional[str]]:
 
 
 def is_http_url(value: str) -> bool:
+    """是否为 http(s) URL。"""
     if not value:
         return False
     lowered = value.strip().lower()
@@ -83,6 +96,7 @@ def is_http_url(value: str) -> bool:
 
 
 def get_files_base_url() -> str:
+    """从环境变量中取得第一个非空的文件服务基 URL（用于拼接 /files/...）。"""
     for env_key in FILES_BASE_URL_ENV_KEYS:
         value = (os.getenv(env_key) or "").strip().rstrip("/")
         if value:
@@ -91,6 +105,7 @@ def get_files_base_url() -> str:
 
 
 def normalize_source(source: str) -> str:
+    """规范化 word/图片路径：保留 URL；将 /files/ 相对路径拼成可下载地址。"""
     source = (source or "").strip()
     if not source:
         return ""
@@ -98,8 +113,7 @@ def normalize_source(source: str) -> str:
     if is_http_url(source):
         return source
 
-    # Dify file inputs often expose relative paths like `/files/<id>`.
-    # Convert them into an absolute URL through configurable base URLs.
+    # Dify 文件节点常返回 `/files/<id>` 等形式相对路径，需用 FILES_BASE_URL 等拼成可下载 URL。
     if source.startswith("/files/") or source.startswith("files/"):
         base_url = get_files_base_url()
         if not base_url:
@@ -114,6 +128,7 @@ def normalize_source(source: str) -> str:
 
 
 def ensure_docx_name(filename: str) -> str:
+    """保证输出文件名为非空且以 .docx 结尾。"""
     filename = (filename or "").strip()
     if not filename:
         filename = "output.docx"
@@ -123,15 +138,18 @@ def ensure_docx_name(filename: str) -> str:
 
 
 def sanitize_output_filename(filename: str) -> str:
+    """仅保留 basename，避免路径穿越。"""
     return os.path.basename(ensure_docx_name(filename))
 
 
 def _guess_suffix(source: str, fallback: str) -> str:
+    """从 URL/路径猜测扩展名，用于临时文件后缀。"""
     _, suffix = os.path.splitext(source or "")
     return suffix or fallback
 
 
 def copy_or_download_to_temp(source: str, temp_dir: str, suffix: str) -> str:
+    """将远程或本地文件复制/下载到 temp_dir 下唯一文件名，返回本地路径。"""
     source = normalize_source(source)
     temp_path = os.path.join(temp_dir, f"{uuid.uuid4().hex}{suffix}")
 
@@ -150,6 +168,7 @@ def copy_or_download_to_temp(source: str, temp_dir: str, suffix: str) -> str:
 
 
 def insert_paragraph_after(paragraph: Paragraph, text: str = "") -> Paragraph:
+    """在指定段落后插入新段落，可选初始文本。"""
     new_paragraph_xml = OxmlElement("w:p")
     paragraph._p.addnext(new_paragraph_xml)
     new_paragraph = Paragraph(new_paragraph_xml, paragraph._parent)
@@ -164,6 +183,7 @@ def add_image_after_paragraph(
     caption: Optional[str] = None,
     width_cm: float = 14.0,
 ) -> Paragraph:
+    """在段落后插入居中图片，可选再插入居中标题段落。"""
     image_paragraph = insert_paragraph_after(paragraph)
     image_paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
 
@@ -179,12 +199,14 @@ def add_image_after_paragraph(
 
 
 def clear_paragraph_content(paragraph: Paragraph) -> None:
+    """清空段落内 run，保留段落属性（如样式）。"""
     for child in list(paragraph._p):
         if child.tag != qn("w:pPr"):
             paragraph._p.remove(child)
 
 
 def paragraph_contains_drawing(paragraph: Paragraph) -> bool:
+    """段落 XML 中是否含绘图/图片（避免重复占位判断）。"""
     xml = paragraph._p.xml
     return "<w:drawing" in xml or "pic:pic" in xml
 
@@ -195,6 +217,7 @@ def replace_paragraph_with_image(
     caption: Optional[str] = None,
     width_cm: float = 14.0,
 ) -> Paragraph:
+    """清空原段落后嵌入图片（通用模式：占位符整段替换）。"""
     clear_paragraph_content(paragraph)
     paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
 
@@ -210,6 +233,7 @@ def replace_paragraph_with_image(
 
 
 def remove_page_breaks_from_paragraph(paragraph: Paragraph) -> bool:
+    """移除段内分页符相关节点；若移除过则返回 True。"""
     removed = False
     for element in list(paragraph._p.iter()):
         tag = element.tag.rsplit("}", 1)[-1]
@@ -228,12 +252,14 @@ def remove_page_breaks_from_paragraph(paragraph: Paragraph) -> bool:
 
 
 def insert_page_break_after(paragraph: Paragraph) -> Paragraph:
+    """在段落后插入新段并加入分页符。"""
     page_break_paragraph = insert_paragraph_after(paragraph)
     page_break_paragraph.add_run().add_break(WD_BREAK.PAGE)
     return page_break_paragraph
 
 
 def paragraph_xml_text(paragraph_element) -> str:
+    """从段落 XML 元素提取纯文本（用于邻近段落比对）。"""
     try:
         return "".join(paragraph_element.itertext()).strip()
     except Exception:
@@ -241,6 +267,7 @@ def paragraph_xml_text(paragraph_element) -> str:
 
 
 def already_inserted_near_anchor(anchor: Paragraph, expected_caption: str, max_steps: int = 4) -> bool:
+    """锚点后若干段内是否已出现与 caption 一致的文本（防重复插入）。"""
     expected_norm = normalize_text(expected_caption)
     current = anchor._p.getnext()
     steps = 0
@@ -256,11 +283,13 @@ def already_inserted_near_anchor(anchor: Paragraph, expected_caption: str, max_s
 
 
 def paragraph_contains_page_break(paragraph: Paragraph) -> bool:
+    """段落是否包含显式或渲染分页标记。"""
     xml = paragraph._p.xml
     return ('w:type="page"' in xml) or ("lastRenderedPageBreak" in xml)
 
 
 def find_first_paragraph_index_by_exact_text(doc: Document, target: str) -> Optional[int]:
+    """全文第一个与 target 规范化后完全一致的段落下标。"""
     target_norm = normalize_text(target)
     for index, paragraph in enumerate(doc.paragraphs):
         if normalize_text(paragraph.text) == target_norm:
@@ -269,6 +298,7 @@ def find_first_paragraph_index_by_exact_text(doc: Document, target: str) -> Opti
 
 
 def build_paragraph_section_map(doc: Document) -> List[str]:
+    """按「摘要/权利要求书/说明书/说明书附图」标题划分每段所属逻辑区段。"""
     total = len(doc.paragraphs)
     section_map = [SECTION_OTHER] * total
 
@@ -299,6 +329,7 @@ def build_paragraph_section_map(doc: Document) -> List[str]:
 
 
 def debug_print_sections(doc: Document, section_map: List[str]) -> None:
+    """调试：打印每段索引、区段标签与文本。"""
     print("\n========== 文档分区调试 ==========")
     for index, paragraph in enumerate(doc.paragraphs):
         text = paragraph.text.strip()
@@ -312,6 +343,7 @@ def match_anchor_for_abstract_figure(
     section_map: List[str],
     image_name: str,
 ) -> Optional[Paragraph]:
+    """在摘要区内为摘要图匹配锚点段落。"""
     _, title = parse_image_name(image_name)
     title_norm = normalize_text(title or "")
 
@@ -341,6 +373,7 @@ def match_anchor_for_numbered_figure(
     section_map: List[str],
     image_name: str,
 ) -> Optional[Paragraph]:
+    """在说明书附图区内为「图N」类插图匹配锚点。"""
     label, title = parse_image_name(image_name)
     label_norm = normalize_text(label or "")
     title_norm = normalize_text(title or "")
@@ -405,6 +438,7 @@ def find_best_insert_anchor_for_abstract(
     section_map: List[str],
     matched_anchor: Paragraph,
 ) -> Paragraph:
+    """摘要图插入位置：尽量在摘要末、分页符之前。"""
     anchor_index = None
     for index, paragraph in enumerate(doc.paragraphs):
         if paragraph._p is matched_anchor._p:
@@ -428,6 +462,7 @@ def find_best_insert_anchor_for_abstract(
 
 
 def find_best_anchor(doc: Document, section_map: List[str], image_name: str) -> Optional[Paragraph]:
+    """根据 image_name 类型分派摘要图或编号附图锚点查找。"""
     label, _ = parse_image_name(image_name)
 
     if is_abstract_figure_label(label):
@@ -440,10 +475,12 @@ def find_best_anchor(doc: Document, section_map: List[str], image_name: str) -> 
 
 
 def build_generic_placeholder(image_name: str) -> str:
+    """通用模式占位符：`{{{image_name}}}`（三重花括号包裹名称）。"""
     return f"{{{{{(image_name or '').strip()}}}}}"
 
 
 def match_anchor_for_generic_image(doc: Document, image_name: str) -> Optional[Paragraph]:
+    """全文匹配占位符或整段等于 image_name 的段落（且上一段非图片）。"""
     image_name = (image_name or "").strip()
     if not image_name:
         return None
@@ -469,6 +506,7 @@ def match_anchor_for_generic_image(doc: Document, image_name: str) -> Optional[P
 
 
 def find_existing_generic_caption(doc: Document, image_name: str) -> Optional[Paragraph]:
+    """是否已存在「上图下文」且下文为 image_name 的插图（用于跳过重复）。"""
     expected_norm = normalize_text(image_name)
     for index, paragraph in enumerate(doc.paragraphs):
         if normalize_text(paragraph.text) != expected_norm:
@@ -488,6 +526,7 @@ def _process_docx_document(
     debug: bool,
     temp_dir: str,
 ) -> Dict:
+    """专利模式：遍历图片列表，匹配锚点、插入图片并汇总 report。"""
     report = {
         "total": len(images),
         "inserted": [],
@@ -589,6 +628,7 @@ def _process_generic_docx_document(
     width_cm: float,
     temp_dir: str,
 ) -> Dict:
+    """通用模式：占位符替换为图片，并汇总 report。"""
     report = {
         "total": len(images),
         "inserted": [],
@@ -672,6 +712,7 @@ def generate_docx_bytes(
     width_cm: float = 14.0,
     debug: bool = False,
 ) -> Tuple[bytes, str, Dict]:
+    """专利模式：加载文档、处理插图、保存为内存中的 docx 字节与报告。"""
     final_filename = sanitize_output_filename(output_filename)
 
     with tempfile.TemporaryDirectory(prefix="docx-insert-") as temp_dir:
@@ -699,6 +740,7 @@ def generate_docx_bytes_generic(
     output_filename: str,
     width_cm: float = 14.0,
 ) -> Tuple[bytes, str, Dict]:
+    """通用模式：同上，使用占位符替换逻辑。"""
     final_filename = sanitize_output_filename(output_filename)
 
     with tempfile.TemporaryDirectory(prefix="docx-insert-generic-") as temp_dir:
@@ -726,6 +768,7 @@ def process_docx(
     width_cm: float = 14.0,
     debug: bool = False,
 ) -> Tuple[str, Dict]:
+    """专利模式：生成 docx 并写入磁盘，返回最终路径与 report（含占用时 _new 回退）。"""
     target_output_path = os.path.abspath(ensure_docx_name(output_filename))
     content, final_filename, report = generate_docx_bytes(
         word_source=word_source,
@@ -754,6 +797,7 @@ def process_docx_generic(
     output_filename: str,
     width_cm: float = 14.0,
 ) -> Tuple[str, Dict]:
+    """通用模式：生成 docx 并写入磁盘，返回路径与 report。"""
     target_output_path = os.path.abspath(ensure_docx_name(output_filename))
     content, _, report = generate_docx_bytes_generic(
         word_source=word_source,

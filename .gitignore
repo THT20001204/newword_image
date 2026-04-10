@@ -1,36 +1,37 @@
-# Virtual environments
+# 本文件说明：Git 忽略规则（虚拟环境、密钥、构建产物等）
+# 虚拟环境目录
 .venv*/
 venv*/
 
-# IDE / editor
+# IDE / 编辑器
 .idea/
 .vscode/
 *.swp
 *.swo
 *~
 
-# Python bytecode
+# Python 字节码
 __pycache__/
 *.py[cod]
 *.pyo
 
-# Environment secrets
+# 环境变量与密钥（勿提交真实 .env）
 .env
 
-# OS metadata
+# 操作系统元数据
 Thumbs.db
 Desktop.ini
 .DS_Store
 
-# Build / packaging intermediates
+# 构建与打包中间目录
 _package_staging/
 dist/
 build/
 *.egg-info/
 
-# Dify plugin packages (build artifacts)
+# Dify 插件打包产物
 *.difypkg
 
-# Local test data
+# 本地测试数据（示例图片与 JSON）
 files/
 images.json

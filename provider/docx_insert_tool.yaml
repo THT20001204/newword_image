@@ -1,3 +1,4 @@
+# 工具提供者定义：身份、工具列表与 Python 入口模块
 identity:
   author: newwordimage
   name: docx_insert_tool

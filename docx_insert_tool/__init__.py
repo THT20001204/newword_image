@@ -1,3 +1,4 @@
+"""DOCX 插图核心包：对外导出 MIME 类型、文件名处理与两种插图流程。"""
 from .engine import (
     DOCX_MIME_TYPE,
     ensure_docx_name,

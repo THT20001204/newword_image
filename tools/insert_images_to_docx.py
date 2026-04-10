@@ -1,3 +1,4 @@
+"""Dify 工具：专利用 DOCX 插图（按摘要/权利要求/说明书/附图区段匹配）。"""
 import json
 from collections.abc import Generator
 from typing import Any
@@ -9,7 +10,10 @@ from docx_insert_tool import DOCX_MIME_TYPE, ensure_docx_name, generate_docx_byt
 
 
 class InsertImagesToDocxTool(Tool):
+    """将图片按专利文档结构插入 DOCX，并返回文件 Blob 与 JSON 报告。"""
+
     def _parse_images(self, raw_images: Any) -> list[dict]:
+        """解析 images_json：支持已是 list 或 JSON 字符串。"""
         if isinstance(raw_images, list):
             return raw_images
 
@@ -25,6 +29,7 @@ class InsertImagesToDocxTool(Tool):
         raise ValueError("images_json 必须是 JSON 字符串或数组")
 
     def _invoke(self, tool_parameters: dict[str, Any]) -> Generator[ToolInvokeMessage]:
+        """执行插图：读入参数 → 生成 docx 字节 → 依次产出文件与摘要 JSON。"""
         word_source = (tool_parameters.get("word_source") or "").strip()
         if not word_source:
             raise ValueError("word_source 不能为空")

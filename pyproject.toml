@@ -1,3 +1,4 @@
+# Python 项目元数据与依赖（Dify 插件运行时以 manifest 为准）
 [project]
 name = "docx-insert-tool"
 version = "0.1.1"
@@ -10,6 +11,7 @@ dependencies = [
     "requests",
 ]
 
+# 开发依赖：格式化与静态检查（可选）
 [dependency-groups]
 dev = [
     "black",
